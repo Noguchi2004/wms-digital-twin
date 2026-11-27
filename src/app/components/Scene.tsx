@@ -60,16 +60,36 @@ function CameraRig({
     if (selectedBlock) {
       const [bx, by, bz] = selectedBlock.position;
       const [bw, , bd] = selectedBlock.size;
-      const hasSubModules = Boolean(selectedBlock.subModules && selectedBlock.subModules.length > 0);
-      const maxDim = Math.max(bw, bd) * (hasSubModules && isFragmented ? 1.18 : 1.0);
+      const subModules = selectedBlock.subModules;
+      const hasSubModules = Boolean(subModules && subModules.length > 0);
+      const maxDim = Math.max(bw, bd) * (hasSubModules && isFragmented ? 1.24 : 1.0);
+
+      let targetX = bx;
+      let targetY = by;
+      let targetZ = bz;
+
+      // Centraliza a câmera exatamente no centro geométrico dos fragmentos quando expandidos (ex: Bloco G para Noroeste)
+      if (hasSubModules && isFragmented && subModules) {
+        const sum = subModules.reduce(
+          (acc, s) => [
+            acc[0] + s.fragmentOffset[0],
+            acc[1] + s.fragmentOffset[1],
+            acc[2] + s.fragmentOffset[2],
+          ],
+          [0, 0, 0]
+        );
+        targetX += sum[0] / subModules.length;
+        targetY += sum[1] / subModules.length;
+        targetZ += sum[2] / subModules.length;
+      }
 
       controlsRef.current.setLookAt(
-        bx + maxDim * 0.22,
-        by + maxDim * 0.88,
-        bz + maxDim * 0.92,
-        bx,
-        by,
-        bz,
+        targetX + maxDim * 0.22,
+        targetY + maxDim * 0.88,
+        targetZ + maxDim * 0.92,
+        targetX,
+        targetY,
+        targetZ,
         true
       );
     }

@@ -517,6 +517,56 @@ function FragmentableBlockGroup({
       ];
       return buildExtrudedPolygon(maskPoly, 0.01, false).flatGeometry;
     }
+    if (block.id === 'bloco-b') {
+      const maskPoly: [number, number][] = [
+        [2548, 1280],
+        [2670, 1280],
+        [2670, 1329],
+        [2886, 1329],
+        [2886, 1280],
+        [3008, 1280],
+        [3102, 1381],
+        [3102, 1425],
+        [2905, 1425],
+        [2905, 1514],
+        [2548, 1514],
+      ];
+      return buildExtrudedPolygon(maskPoly, 0.01, false).flatGeometry;
+    }
+    if (block.id === 'bloco-c') {
+      const maskPoly: [number, number][] = [
+        [2258, 1263],
+        [2475, 1263],
+        [2475, 1632],
+        [2542, 1632],
+        [2542, 1834],
+        [2346, 1834],
+        [2346, 1754],
+        [2258, 1754],
+      ];
+      return buildExtrudedPolygon(maskPoly, 0.01, false).flatGeometry;
+    }
+    if (block.id === 'bloco-g') {
+      const maskPoly: [number, number][] = [
+        [2638, 574],
+        [3248, 537],
+        [3261, 796],
+        [3098, 809],
+        [3096, 783],
+        [3015, 788],
+        [3013, 759],
+        [2933, 764],
+        [2931, 736],
+        [2860, 740],
+        [2859, 712],
+        [2789, 716],
+        [2787, 690],
+        [2717, 694],
+        [2715, 666],
+        [2642, 670],
+      ];
+      return buildExtrudedPolygon(maskPoly, 0.01, false).flatGeometry;
+    }
     const allPts: [number, number][] = [...block.pixelPolygon];
     (block.subModules || []).forEach((s) => {
       allPts.push(...s.pixelPolygon);
