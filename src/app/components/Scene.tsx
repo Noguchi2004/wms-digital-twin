@@ -3,11 +3,14 @@ import { Canvas } from '@react-three/fiber';
 import { CameraControls, Grid } from '@react-three/drei';
 import { useRef, useEffect, Suspense } from 'react';
 import ComplexModel from './ComplexModel';
-import { ComplexBlock } from '../data/complex-data';
+import { ComplexBlock, BlockSubModule } from '../data/complex-data';
 
 interface SceneProps {
   selectedBlock: ComplexBlock | null;
   onSelectBlock: (block: ComplexBlock | null) => void;
+  selectedSubModule?: BlockSubModule | null;
+  onSelectSubModule?: (sub: BlockSubModule | null, parent: ComplexBlock) => void;
+  isFragmented?: boolean;
   resetTrigger: number;
   viewMode: 'Campus' | '2D' | 'Rodovia' | 'Patio';
   isOpenRoof: boolean;
@@ -16,35 +19,61 @@ interface SceneProps {
 
 function CameraRig({
   selectedBlock,
+  selectedSubModule,
+  isFragmented,
   resetTrigger,
   viewMode,
 }: {
   selectedBlock: ComplexBlock | null;
+  selectedSubModule?: BlockSubModule | null;
+  isFragmented?: boolean;
   resetTrigger: number;
   viewMode: string;
 }) {
   const controlsRef = useRef<any>(null);
 
-  // FOCO NO BLOCO SELECIONADO
+  // FOCO NO SUB-MÓDULO FRAGMENTADO OU NO BLOCO SELECIONADO
   useEffect(() => {
     if (!controlsRef.current) return;
+
+    if (selectedBlock && selectedSubModule) {
+      const [sx, sy, sz] = selectedSubModule.position;
+      const [ox, oy, oz] = isFragmented ? selectedSubModule.fragmentOffset : [0, 0, 0];
+      const tx = sx + ox;
+      const ty = sy + oy;
+      const tz = sz + oz;
+      const [sw, , sd] = selectedSubModule.size;
+      const maxSubDim = Math.max(sw, sd, 9);
+
+      controlsRef.current.setLookAt(
+        tx + maxSubDim * 0.45,
+        ty + maxSubDim * 1.15,
+        tz + maxSubDim * 1.15,
+        tx,
+        ty,
+        tz,
+        true
+      );
+      return;
+    }
 
     if (selectedBlock) {
       const [bx, by, bz] = selectedBlock.position;
       const [bw, , bd] = selectedBlock.size;
-      const maxDim = Math.max(bw, bd);
+      const hasSubModules = Boolean(selectedBlock.subModules && selectedBlock.subModules.length > 0);
+      const maxDim = Math.max(bw, bd) * (hasSubModules && isFragmented ? 1.18 : 1.0);
 
       controlsRef.current.setLookAt(
-        bx + maxDim * 0.35,
-        by + maxDim * 0.85,
-        bz + maxDim * 0.95,
+        bx + maxDim * 0.22,
+        by + maxDim * 0.88,
+        bz + maxDim * 0.92,
         bx,
         by,
         bz,
         true
       );
     }
-  }, [selectedBlock]);
+  }, [selectedBlock, selectedSubModule, isFragmented]);
 
   // CONTROLE DOS MODOS DE VISÃO DO COMPLEXO
   useEffect(() => {
@@ -87,6 +116,9 @@ function CameraRig({
 export default function Scene({
   selectedBlock,
   onSelectBlock,
+  selectedSubModule = null,
+  onSelectSubModule,
+  isFragmented = true,
   resetTrigger,
   viewMode,
   isOpenRoof,
@@ -123,6 +155,9 @@ export default function Scene({
         <ComplexModel
           selectedBlockId={selectedBlock?.id || null}
           onSelectBlock={onSelectBlock}
+          selectedSubModuleId={selectedSubModule?.id || null}
+          onSelectSubModule={onSelectSubModule}
+          isFragmented={isFragmented}
           isOpenRoof={isOpenRoof}
           isLightBlueprint={isLightBlueprint}
         />
@@ -130,6 +165,8 @@ export default function Scene({
 
       <CameraRig
         selectedBlock={selectedBlock}
+        selectedSubModule={selectedSubModule}
+        isFragmented={isFragmented}
         resetTrigger={resetTrigger}
         viewMode={viewMode}
       />
