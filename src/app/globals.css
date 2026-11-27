@@ -21,6 +21,20 @@ canvas {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Garante seleção de texto, foco e teclado totalmente livres em campos de formulário */
+input,
+textarea,
+select {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+  touch-action: auto !important;
+}
+
+button {
+  touch-action: manipulation;
+}
+
 /* Scrollbars invisíveis para carrosséis horizontais touch */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

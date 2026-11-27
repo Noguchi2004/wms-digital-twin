@@ -14,12 +14,12 @@ import {
 
 interface ComplexModelProps {
   selectedBlockId: string | null;
-  onSelectBlock: (block: ComplexBlock) => void;
+  onSelectBlock: (blockId: string) => void;
   selectedSubModuleId?: string | null;
-  onSelectSubModule?: (subModule: BlockSubModule | null, parentBlock: ComplexBlock) => void;
   isFragmented?: boolean;
   isOpenRoof: boolean;
   isLightBlueprint?: boolean;
+  blockClients: Record<string, string>;
 }
 
 function buildExtrudedPolygon(
@@ -85,8 +85,8 @@ function FragmentSubModuleMesh({
   blueprintTexture,
   isLightBlueprint,
   progressRef,
+  clientName,
   onSelectBlock,
-  onSelectSubModule,
   onHoverSub,
 }: {
   sub: BlockSubModule;
@@ -100,8 +100,8 @@ function FragmentSubModuleMesh({
   blueprintTexture: THREE.Texture;
   isLightBlueprint: boolean;
   progressRef: React.MutableRefObject<number>;
-  onSelectBlock: (block: ComplexBlock) => void;
-  onSelectSubModule?: (sub: BlockSubModule | null, parent: ComplexBlock) => void;
+  clientName?: string;
+  onSelectBlock: (blockId: string) => void;
   onHoverSub: (id: string | null) => void;
 }) {
   const groupRef = useRef<THREE.Group>(null);
@@ -148,6 +148,7 @@ function FragmentSubModuleMesh({
   const isDimmedBySibling = hasAnySubSelected && !isSubSelected;
   const showSubUI = isBlockSelected && isFragmented;
   const showCotas = showSubUI && (isSubSelected || isSubHovered);
+  const hasClient = Boolean(clientName && clientName.trim().length > 0);
 
   const [cx, , cz] = sub.position;
 
@@ -155,6 +156,8 @@ function FragmentSubModuleMesh({
     ? '#38bdf8'
     : isSubHovered
     ? '#facc15'
+    : hasClient
+    ? '#0e7490'
     : isBlockSelected && isFragmented
     ? sub.accentColor
     : parentBlock.wallColor;
@@ -163,6 +166,8 @@ function FragmentSubModuleMesh({
     ? '#38bdf8'
     : isSubHovered
     ? '#fde047'
+    : hasClient
+    ? '#22d3ee'
     : isBlockSelected && isFragmented
     ? sub.accentColor
     : parentBlock.borderColor;
@@ -263,7 +268,7 @@ function FragmentSubModuleMesh({
         </group>
       )}
 
-      {/* 5. CORPO 3D EXTRUDADO DO MÓDULO (A1..A7) */}
+      {/* 5. CORPO 3D EXTRUDADO DO MÓDULO */}
       <mesh
         geometry={geometry}
         rotation={[-Math.PI / 2, 0, 0]}
@@ -272,10 +277,10 @@ function FragmentSubModuleMesh({
         receiveShadow
         onClick={(e) => {
           e.stopPropagation();
-          if (!isBlockSelected) {
-            onSelectBlock(parentBlock);
-          } else if (onSelectSubModule) {
-            onSelectSubModule(isSubSelected ? null : sub, parentBlock);
+          if (!isBlockSelected || !isFragmented) {
+            onSelectBlock(parentBlock.id);
+          } else {
+            onSelectBlock(sub.id);
           }
         }}
         onPointerOver={(e) => {
@@ -288,11 +293,19 @@ function FragmentSubModuleMesh({
           document.body.style.cursor = 'auto';
         }}
       >
-        {/* Cobertura com a planta oficial */}
+        {/* Cobertura com a planta oficial (realce sutil se cliente atribuído) */}
         <meshBasicMaterial
           attach="material-0"
           map={blueprintTexture}
-          color={isSubSelected ? '#ffffff' : isSubHovered ? '#fef08a' : '#ffffff'}
+          color={
+            isSubSelected
+              ? '#ffffff'
+              : isSubHovered
+              ? '#fef08a'
+              : hasClient
+              ? '#cffafe'
+              : '#ffffff'
+          }
           toneMapped={false}
           transparent={isRoofTransparent || isDimmedBySibling}
           opacity={
@@ -304,10 +317,12 @@ function FragmentSubModuleMesh({
           }
         />
 
-        {/* Paredes laterais 3D */}
+        {/* Paredes laterais 3D (com emissive sutil quando cliente atribuído) */}
         <meshStandardMaterial
           attach="material-1"
           color={wallColor}
+          emissive={hasClient ? '#0891b2' : '#000000'}
+          emissiveIntensity={hasClient ? (isSubSelected ? 0.55 : 0.3) : 0}
           roughness={0.4}
           metalness={0.28}
           transparent={isRoofTransparent || isDimmedBySibling}
@@ -334,7 +349,7 @@ function FragmentSubModuleMesh({
         />
       </lineSegments>
 
-      {/* 7. BADGE INDIVIDUAL DO MÓDULO FRAGMENTADO (A1 a A7) */}
+      {/* 7. BADGE INDIVIDUAL DO MÓDULO FRAGMENTADO */}
       {showSubUI && (
         <Html
           position={[cx, sub.height3D + 1.45, cz]}
@@ -350,9 +365,7 @@ function FragmentSubModuleMesh({
           <div
             onClick={(e) => {
               e.stopPropagation();
-              if (onSelectSubModule) {
-                onSelectSubModule(isSubSelected ? null : sub, parentBlock);
-              }
+              onSelectBlock(sub.id);
             }}
             style={{
               display: 'flex',
@@ -360,9 +373,17 @@ function FragmentSubModuleMesh({
               alignItems: 'center',
               background: isSubSelected
                 ? 'rgba(14, 165, 233, 0.96)'
+                : hasClient
+                ? 'rgba(8, 47, 73, 0.94)'
                 : 'rgba(15, 23, 42, 0.92)',
               border: `1.5px solid ${
-                isSubSelected ? '#ffffff' : isSubHovered ? '#facc15' : sub.accentColor
+                isSubSelected
+                  ? '#ffffff'
+                  : isSubHovered
+                  ? '#facc15'
+                  : hasClient
+                  ? '#22d3ee'
+                  : sub.accentColor
               }`,
               borderRadius: '8px',
               padding: '3px 8px',
@@ -370,6 +391,8 @@ function FragmentSubModuleMesh({
               cursor: 'pointer',
               boxShadow: isSubSelected
                 ? '0 0 18px rgba(56, 189, 248, 0.8)'
+                : hasClient
+                ? '0 0 12px rgba(34, 211, 238, 0.45)'
                 : '0 4px 12px rgba(0, 0, 0, 0.7)',
               backdropFilter: 'blur(8px)',
               whiteSpace: 'nowrap',
@@ -386,8 +409,12 @@ function FragmentSubModuleMesh({
                   width: '7px',
                   height: '7px',
                   borderRadius: '50%',
-                  backgroundColor: isSubSelected ? '#ffffff' : sub.accentColor,
-                  boxShadow: `0 0 6px ${sub.accentColor}`,
+                  backgroundColor: isSubSelected
+                    ? '#ffffff'
+                    : hasClient
+                    ? '#22d3ee'
+                    : sub.accentColor,
+                  boxShadow: `0 0 6px ${hasClient ? '#22d3ee' : sub.accentColor}`,
                 }}
               />
               <span style={{ fontSize: '11px', fontWeight: 900 }}>{sub.code}</span>
@@ -401,6 +428,25 @@ function FragmentSubModuleMesh({
                 • {sub.areaM2.toLocaleString('pt-BR')} m²
               </span>
             </div>
+            {hasClient && (
+              <span
+                style={{
+                  marginTop: '2px',
+                  padding: '1px 6px',
+                  borderRadius: '4px',
+                  background: isSubSelected
+                    ? 'rgba(2, 6, 23, 0.35)'
+                    : 'rgba(34, 211, 238, 0.18)',
+                  border: '1px solid rgba(34, 211, 238, 0.55)',
+                  fontSize: '9px',
+                  fontWeight: 800,
+                  color: '#67e8f9',
+                  letterSpacing: '0.2px',
+                }}
+              >
+                {clientName}
+              </span>
+            )}
             {sub.mezzanineAreaM2 && (
               <span
                 style={{
@@ -464,8 +510,8 @@ function FragmentableBlockGroup({
   isOpenRoof,
   blueprintTexture,
   isLightBlueprint,
+  blockClients,
   onSelectBlock,
-  onSelectSubModule,
   onHoverBlock,
 }: {
   block: ComplexBlock;
@@ -476,8 +522,8 @@ function FragmentableBlockGroup({
   isOpenRoof: boolean;
   blueprintTexture: THREE.Texture;
   isLightBlueprint: boolean;
-  onSelectBlock: (block: ComplexBlock) => void;
-  onSelectSubModule?: (sub: BlockSubModule | null, parent: ComplexBlock) => void;
+  blockClients: Record<string, string>;
+  onSelectBlock: (blockId: string) => void;
   onHoverBlock: (id: string | null) => void;
 }) {
   const [hoveredSubId, setHoveredSubId] = useState<string | null>(null);
@@ -599,10 +645,29 @@ function FragmentableBlockGroup({
   });
 
   const [cx, , cz] = block.position;
-  const subModules = block.subModules || [];
+  const subModules = useMemo(() => block.subModules ?? [], [block.subModules]);
   const hasAnySubSelected = Boolean(
     selectedSubModuleId && subModules.some((s) => s.id === selectedSubModuleId)
   );
+
+  // Calcula o resumo de cliente(s) atribuídos ao bloco ou aos seus sub-módulos para exibição na vista geral / 2D / Raio-X
+  const blockLevelClient = blockClients[block.id];
+  const summaryClientLabel = useMemo(() => {
+    const names = new Set<string>();
+    if (blockLevelClient && blockLevelClient.trim().length > 0) {
+      names.add(blockLevelClient.trim());
+    }
+    subModules.forEach((s) => {
+      const c = blockClients[s.id];
+      if (c && c.trim().length > 0) names.add(c.trim());
+    });
+    const list = Array.from(names);
+    if (list.length === 0) return null;
+    if (list.length === 1) return list[0];
+    return `${list[0]} +${list.length - 1}`;
+  }, [blockLevelClient, subModules, blockClients]);
+
+  const hasAssignedClients = Boolean(summaryClientLabel);
 
   return (
     <group>
@@ -621,7 +686,7 @@ function FragmentableBlockGroup({
         />
       </mesh>
 
-      {/* SUB-MÓDULOS 3D (A1 a A7) COM EFEITO DE FRAGMENTAÇÃO SUAVE */}
+      {/* SUB-MÓDULOS 3D COM EFEITO DE FRAGMENTAÇÃO SUAVE */}
       {subModules.map((sub) => (
         <FragmentSubModuleMesh
           key={sub.id}
@@ -636,8 +701,8 @@ function FragmentableBlockGroup({
           blueprintTexture={blueprintTexture}
           isLightBlueprint={isLightBlueprint}
           progressRef={progressRef}
+          clientName={blockClients[sub.id] || blockLevelClient}
           onSelectBlock={onSelectBlock}
-          onSelectSubModule={onSelectSubModule}
           onHoverSub={(id) => {
             setHoveredSubId(id);
             onHoverBlock(id ? block.id : null);
@@ -645,7 +710,7 @@ function FragmentableBlockGroup({
         />
       ))}
 
-      {/* BADGE UNIFICADA DO BLOCO A (EXIBIDA QUANDO O BLOCO NÃO ESTÁ FRAGMENTADO) */}
+      {/* BADGE UNIFICADA DO BLOCO (VISÍVEL NO CAMPUS 3D, PLANTA 2D E RAIO-X) */}
       {(!isSelected || !isFragmented) && (
         <Html
           position={[cx, block.height3D + 2.2, cz]}
@@ -664,16 +729,26 @@ function FragmentableBlockGroup({
               alignItems: 'center',
               background: isSelected
                 ? 'rgba(15, 23, 42, 0.96)'
+                : hasAssignedClients
+                ? 'rgba(8, 47, 73, 0.92)'
                 : 'rgba(15, 23, 42, 0.84)',
               border: `1.5px solid ${
-                isSelected ? '#38bdf8' : isHovered ? '#facc15' : block.borderColor
+                isSelected
+                  ? '#38bdf8'
+                  : isHovered
+                  ? '#facc15'
+                  : hasAssignedClients
+                  ? '#22d3ee'
+                  : block.borderColor
               }`,
               borderRadius: '6px',
               padding: '3px 8px',
               color: 'white',
               fontSize: '10px',
               fontWeight: 800,
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.65)',
+              boxShadow: hasAssignedClients
+                ? '0 0 14px rgba(34, 211, 238, 0.45)'
+                : '0 4px 12px rgba(0, 0, 0, 0.65)',
               backdropFilter: 'blur(6px)',
               whiteSpace: 'nowrap',
               transform: isHovered || isSelected ? 'scale(1.15)' : 'scale(1)',
@@ -685,8 +760,8 @@ function FragmentableBlockGroup({
                   width: '7px',
                   height: '7px',
                   borderRadius: '50%',
-                  backgroundColor: block.fillColor,
-                  boxShadow: `0 0 6px ${block.fillColor}`,
+                  backgroundColor: hasAssignedClients ? '#22d3ee' : block.fillColor,
+                  boxShadow: `0 0 6px ${hasAssignedClients ? '#22d3ee' : block.fillColor}`,
                 }}
               />
               <span>{block.name}</span>
@@ -694,6 +769,22 @@ function FragmentableBlockGroup({
                 • {subModules.length} Módulos
               </span>
             </div>
+            {summaryClientLabel && (
+              <span
+                style={{
+                  marginTop: '2px',
+                  padding: '1px 6px',
+                  borderRadius: '4px',
+                  background: 'rgba(34, 211, 238, 0.18)',
+                  border: '1px solid rgba(34, 211, 238, 0.55)',
+                  fontSize: '9px',
+                  fontWeight: 800,
+                  color: '#67e8f9',
+                }}
+              >
+                {summaryClientLabel}
+              </span>
+            )}
           </div>
         </Html>
       )}
@@ -708,6 +799,7 @@ function ExtrudedBlockMesh({
   isDimmed,
   isOpenRoof,
   blueprintTexture,
+  clientName,
   onSelectBlock,
   onHover,
 }: {
@@ -717,11 +809,13 @@ function ExtrudedBlockMesh({
   isDimmed: boolean;
   isOpenRoof: boolean;
   blueprintTexture: THREE.Texture;
-  onSelectBlock: (block: ComplexBlock) => void;
+  clientName?: string;
+  onSelectBlock: (blockId: string) => void;
   onHover: (id: string | null) => void;
 }) {
   const extrudeHeight = block.height3D;
   const isRoofTransparent = isOpenRoof || isSelected;
+  const hasClient = Boolean(clientName && clientName.trim().length > 0);
 
   const { geometry, edgesGeometry } = useMemo(
     () => buildExtrudedPolygon(block.pixelPolygon, extrudeHeight, true),
@@ -747,7 +841,7 @@ function ExtrudedBlockMesh({
         receiveShadow
         onClick={(e) => {
           e.stopPropagation();
-          onSelectBlock(block);
+          onSelectBlock(block.id);
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -762,7 +856,15 @@ function ExtrudedBlockMesh({
         <meshBasicMaterial
           attach="material-0"
           map={blueprintTexture}
-          color={isSelected ? '#ffffff' : isHovered ? '#fef08a' : '#ffffff'}
+          color={
+            isSelected
+              ? '#ffffff'
+              : isHovered
+              ? '#fef08a'
+              : hasClient
+              ? '#cffafe'
+              : '#ffffff'
+          }
           toneMapped={false}
           transparent={isRoofTransparent || isDimmed}
           opacity={isDimmed ? 0.3 : isRoofTransparent ? 0.35 : 1}
@@ -775,8 +877,12 @@ function ExtrudedBlockMesh({
               ? '#38bdf8'
               : isHovered
               ? '#facc15'
+              : hasClient
+              ? '#0e7490'
               : block.wallColor
           }
+          emissive={hasClient ? '#0891b2' : '#000000'}
+          emissiveIntensity={hasClient ? (isSelected ? 0.5 : 0.32) : 0}
           roughness={0.45}
           metalness={0.25}
           transparent={isRoofTransparent || isDimmed}
@@ -790,7 +896,15 @@ function ExtrudedBlockMesh({
         position={[0, 0.03, 0]}
       >
         <lineBasicMaterial
-          color={isSelected ? '#38bdf8' : isHovered ? '#fde047' : block.borderColor}
+          color={
+            isSelected
+              ? '#38bdf8'
+              : isHovered
+              ? '#fde047'
+              : hasClient
+              ? '#22d3ee'
+              : block.borderColor
+          }
           transparent={isDimmed}
           opacity={isDimmed ? 0.25 : 1}
         />
@@ -814,16 +928,26 @@ function ExtrudedBlockMesh({
               alignItems: 'center',
               background: isSelected
                 ? 'rgba(15, 23, 42, 0.96)'
+                : hasClient
+                ? 'rgba(8, 47, 73, 0.92)'
                 : 'rgba(15, 23, 42, 0.82)',
               border: `1.5px solid ${
-                isSelected ? '#38bdf8' : isHovered ? '#facc15' : block.borderColor
+                isSelected
+                  ? '#38bdf8'
+                  : isHovered
+                  ? '#facc15'
+                  : hasClient
+                  ? '#22d3ee'
+                  : block.borderColor
               }`,
               borderRadius: '6px',
               padding: '3px 8px',
               color: 'white',
               fontSize: '10px',
               fontWeight: 800,
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.65)',
+              boxShadow: hasClient
+                ? '0 0 14px rgba(34, 211, 238, 0.45)'
+                : '0 4px 12px rgba(0, 0, 0, 0.65)',
               backdropFilter: 'blur(6px)',
               whiteSpace: 'nowrap',
               transform: isHovered || isSelected ? 'scale(1.15)' : 'scale(1)',
@@ -835,12 +959,28 @@ function ExtrudedBlockMesh({
                   width: '7px',
                   height: '7px',
                   borderRadius: '50%',
-                  backgroundColor: block.fillColor,
-                  boxShadow: `0 0 6px ${block.fillColor}`,
+                  backgroundColor: hasClient ? '#22d3ee' : block.fillColor,
+                  boxShadow: `0 0 6px ${hasClient ? '#22d3ee' : block.fillColor}`,
                 }}
               />
               <span>{block.name}</span>
             </div>
+            {hasClient && (
+              <span
+                style={{
+                  marginTop: '2px',
+                  padding: '1px 6px',
+                  borderRadius: '4px',
+                  background: 'rgba(34, 211, 238, 0.18)',
+                  border: '1px solid rgba(34, 211, 238, 0.55)',
+                  fontSize: '9px',
+                  fontWeight: 800,
+                  color: '#67e8f9',
+                }}
+              >
+                {clientName}
+              </span>
+            )}
           </div>
         </Html>
       )}
@@ -852,10 +992,10 @@ export default function ComplexModel({
   selectedBlockId,
   onSelectBlock,
   selectedSubModuleId = null,
-  onSelectSubModule,
   isFragmented = true,
   isOpenRoof,
   isLightBlueprint = false,
+  blockClients,
 }: ComplexModelProps) {
   const [hoveredBlockId, setHoveredBlockId] = useState<string | null>(null);
   const { gl } = useThree();
@@ -929,8 +1069,8 @@ export default function ComplexModel({
               isOpenRoof={isOpenRoof}
               blueprintTexture={activeTexture}
               isLightBlueprint={isLightBlueprint}
+              blockClients={blockClients}
               onSelectBlock={onSelectBlock}
-              onSelectSubModule={onSelectSubModule}
               onHoverBlock={setHoveredBlockId}
             />
           );
@@ -945,6 +1085,7 @@ export default function ComplexModel({
             isDimmed={isDimmed}
             isOpenRoof={isOpenRoof}
             blueprintTexture={activeTexture}
+            clientName={blockClients[block.id]}
             onSelectBlock={onSelectBlock}
             onHover={setHoveredBlockId}
           />

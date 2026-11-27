@@ -1,20 +1,20 @@
 'use client';
 import { Canvas } from '@react-three/fiber';
 import { CameraControls, Grid } from '@react-three/drei';
-import { useRef, useEffect, Suspense } from 'react';
+import { useRef, useEffect, Suspense, ComponentRef } from 'react';
 import ComplexModel from './ComplexModel';
 import { ComplexBlock, BlockSubModule } from '../data/complex-data';
 
 interface SceneProps {
   selectedBlock: ComplexBlock | null;
-  onSelectBlock: (block: ComplexBlock | null) => void;
+  onSelectBlock: (blockId: string) => void;
   selectedSubModule?: BlockSubModule | null;
-  onSelectSubModule?: (sub: BlockSubModule | null, parent: ComplexBlock) => void;
   isFragmented?: boolean;
   resetTrigger: number;
   viewMode: 'Campus' | '2D' | 'Rodovia' | 'Patio';
   isOpenRoof: boolean;
   isLightBlueprint?: boolean;
+  blockClients: Record<string, string>;
 }
 
 function CameraRig({
@@ -30,7 +30,7 @@ function CameraRig({
   resetTrigger: number;
   viewMode: string;
 }) {
-  const controlsRef = useRef<any>(null);
+  const controlsRef = useRef<ComponentRef<typeof CameraControls>>(null);
 
   // FOCO NO SUB-MÓDULO FRAGMENTADO OU NO BLOCO SELECIONADO
   useEffect(() => {
@@ -137,12 +137,12 @@ export default function Scene({
   selectedBlock,
   onSelectBlock,
   selectedSubModule = null,
-  onSelectSubModule,
   isFragmented = true,
   resetTrigger,
   viewMode,
   isOpenRoof,
   isLightBlueprint = false,
+  blockClients,
 }: SceneProps) {
   const bgColor = isLightBlueprint ? '#e2e8f0' : '#060a14';
 
@@ -176,10 +176,10 @@ export default function Scene({
           selectedBlockId={selectedBlock?.id || null}
           onSelectBlock={onSelectBlock}
           selectedSubModuleId={selectedSubModule?.id || null}
-          onSelectSubModule={onSelectSubModule}
           isFragmented={isFragmented}
           isOpenRoof={isOpenRoof}
           isLightBlueprint={isLightBlueprint}
+          blockClients={blockClients}
         />
       </Suspense>
 
